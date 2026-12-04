@@ -1,10 +1,10 @@
 from datetime import datetime, timezone, timedelta
 
+from app.exceptions import SecretNotFoundError
 from app.models import Secret
-from app.schemas import SecretCreateRequest, SecretCreateResponse
+from app.schemas import SecretCreateRequest, SecretCreateResponse, SecretMetaDataResponse, SecretRevealResponse
 from app.security import SecurityService
 
-secret_storage: dict[str, Secret] = {}
 
 class SecretService:
     def __init__(self, storage: dict[str, Secret], security: SecurityService):
@@ -24,5 +24,28 @@ class SecretService:
 
         return SecretCreateResponse(
             id=secret_id,
-            expires_at=expires_at,
         )
+
+    def get_metadata(self, secret_id: str) -> SecretMetaDataResponse:
+        secret = self.__storage.get(secret_id)
+        if secret is None:
+            raise SecretNotFoundError(secret_id)
+
+        return SecretMetaDataResponse(
+            id=secret.id,
+            expires_at=secret.expires_at,
+        )
+
+    def reveal_secret(self, secret_id: str) -> SecretRevealResponse:
+        secret = self.__storage.get(secret_id)
+        if secret is None:
+            raise SecretNotFoundError(secret_id)
+
+        return SecretRevealResponse(
+            text=self.__security.decrypt(secret.encrypted_text),
+        )
+
+    def delete_secret(self, secret_id: str) -> None:
+        secret = self.__storage.pop(secret_id, None)
+        if secret is None:
+            raise SecretNotFoundError(secret_id)

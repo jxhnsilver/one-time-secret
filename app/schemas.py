@@ -24,4 +24,12 @@ class SecretCreateRequest(BaseModel):
 
 class SecretCreateResponse(BaseModel):
     id: str
+
+
+class SecretMetaDataResponse(BaseModel):
+    id: str
     expires_at: datetime
+
+
+class SecretRevealResponse(BaseModel):
+    text: str
