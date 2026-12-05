@@ -1,0 +1,15 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    profiles:
+      - full
+    env_file:
+      - .env
+    networks:
+      - backend-network
+
+networks:
+  backend-network:
+    driver: bridge
