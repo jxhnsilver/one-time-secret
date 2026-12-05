@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from app.config import settings
+from app.config import get_settings
 from app.models import Secret
 from app.security import SecurityService
 from app.services import SecretService
@@ -19,7 +19,7 @@ _secret_storage: dict[str, Secret] = {}
 
 @lru_cache
 def get_security_service() -> SecurityService:
-    return SecurityService(settings=settings.security)
+    return SecurityService(settings=get_settings().security)
 
 
 def get_secret_service(
