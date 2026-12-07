@@ -1,33 +1,37 @@
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 
 from app.exceptions import SecretNotFoundError
 from app.models import Secret
-from app.schemas import SecretCreateRequest, SecretCreateResponse, SecretMetaDataResponse, SecretRevealResponse
+from app.schemas import (
+    SecretCreateRequest,
+    SecretCreateResponse,
+    SecretMetaDataResponse,
+    SecretRevealResponse,
+)
 from app.security import SecurityService
+from app.storage import RedisSecretStorage
 
 
 class SecretService:
-    def __init__(self, storage: dict[str, Secret], security: SecurityService):
-        self.__storage = storage
-        self.__security = security
+    def __init__(self, storage: RedisSecretStorage, security: SecurityService) -> None:
+        self._storage = storage
+        self._security = security
 
-    def create_secret(self, payload: SecretCreateRequest) -> SecretCreateResponse:
-        secret_id = self.__security.generate_secret_id()
+    async def create_secret(self, payload: SecretCreateRequest) -> SecretCreateResponse:
+        secret_id = self._security.generate_secret_id()
         expires_at = datetime.now(timezone.utc) + timedelta(seconds=payload.ttl)
 
         secret = Secret(
             id=secret_id,
-            encrypted_text=self.__security.encrypt(payload.text),
+            encrypted_text=self._security.encrypt(payload.text),
             expires_at=expires_at,
         )
-        self.__storage[secret_id] = secret
+        await self._storage.save(secret, payload.ttl)
 
-        return SecretCreateResponse(
-            id=secret_id,
-        )
+        return SecretCreateResponse(id=secret_id)
 
-    def get_metadata(self, secret_id: str) -> SecretMetaDataResponse:
-        secret = self.__storage.get(secret_id)
+    async def get_metadata(self, secret_id: str) -> SecretMetaDataResponse:
+        secret = await self._storage.get(secret_id)
         if secret is None:
             raise SecretNotFoundError(secret_id)
 
@@ -36,16 +40,16 @@ class SecretService:
             expires_at=secret.expires_at,
         )
 
-    def reveal_secret(self, secret_id: str) -> SecretRevealResponse:
-        secret = self.__storage.get(secret_id)
+    async def reveal_secret(self, secret_id: str) -> SecretRevealResponse:
+        secret = await self._storage.pop(secret_id)
         if secret is None:
             raise SecretNotFoundError(secret_id)
 
         return SecretRevealResponse(
-            text=self.__security.decrypt(secret.encrypted_text),
+            text=self._security.decrypt(secret.encrypted_text),
         )
 
-    def delete_secret(self, secret_id: str) -> None:
-        secret = self.__storage.pop(secret_id, None)
-        if secret is None:
+    async def delete_secret(self, secret_id: str) -> None:
+        is_deleted = await self._storage.delete(secret_id)
+        if not is_deleted:
             raise SecretNotFoundError(secret_id)

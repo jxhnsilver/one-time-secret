@@ -1,12 +1,12 @@
 services:
-  api:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    profiles:
-      - full
-    env_file:
-      - .env
+  redis:
+    image: redis:8.8.4-alpine
+    command: redis-server --requirepass ${REDIS__PASSWORD}
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS__PASSWORD}", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
     networks:
       - backend-network
 
