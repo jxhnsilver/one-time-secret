@@ -1,7 +1,7 @@
 from enum import StrEnum
 from functools import lru_cache
 
-from pydantic import BaseModel, SecretStr, RedisDsn, Field
+from pydantic import BaseModel, SecretStr, RedisDsn
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_TOKEN_BYTES = 32
@@ -43,7 +43,7 @@ class RedisSettings(BaseModel):
 class Settings(BaseSettings):
     environment: Environment = Environment.DEVELOPMENT
     security: SecuritySettings
-    redis: RedisSettings = Field(default_factory=RedisSettings)
+    redis: RedisSettings
 
     model_config = SettingsConfigDict(
         env_file=".env",
