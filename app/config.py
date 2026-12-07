@@ -25,7 +25,7 @@ class RedisSettings(BaseModel):
     host: str = DEFAULT_REDIS_HOST
     port: int = DEFAULT_REDIS_PORT
     db: int = DEFAULT_REDIS_DB
-    password: SecretStr | None = None
+    password: SecretStr
 
     @property
     def url(self) -> str:
