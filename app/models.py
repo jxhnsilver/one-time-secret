@@ -1,9 +1,9 @@
-from dataclasses import dataclass
 from datetime import datetime
 
+from pydantic import BaseModel
 
-@dataclass(slots=True)
-class Secret:
+
+class Secret(BaseModel):
     id: str
     encrypted_text: str
     expires_at: datetime
