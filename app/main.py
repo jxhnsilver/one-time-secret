@@ -1,10 +1,13 @@
 import logging
+from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, status
+from fastapi import FastAPI
 
-from app import routers
 from app.config import get_settings
+from app.dependencies import close_redis, create_redis
 from app.exception_handlers import register_exception_handlers
+from app.routers import router
+from app.security import SecurityService
 
 settings = get_settings()
 
@@ -14,6 +17,16 @@ logging.basicConfig(
 )
 
 logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    app.state.redis = create_redis()
+    app.state.security = SecurityService(settings=settings.security)
+    yield
+    await close_redis(app.state.redis)
+
+
 app = FastAPI(
     title="One-Time Secret API",
     description="Сервис одноразовых зашифрованных секретов",
@@ -21,20 +34,9 @@ app = FastAPI(
     docs_url=None if settings.is_production else "/docs",
     redoc_url=None if settings.is_production else "/redoc",
     openapi_url=None if settings.is_production else "/openapi.json",
-)
-
-logger.info(
-    "Starting application | env=%s | debug=%s | docs=%s",
-    settings.environment.value,
-    app.debug,
-    "disabled" if settings.is_production else "enabled",
+    lifespan=lifespan,
 )
 
 register_exception_handlers(app)
 
-app.include_router(routers.router)
-
-
-@app.get("/health", status_code=status.HTTP_200_OK, tags=["Health"])
-def healthcheck():
-    return {"status": "healthy"}
+app.include_router(router=router)

@@ -1,31 +1,49 @@
-from functools import lru_cache
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
+from redis.asyncio import Redis
 
 from app.config import get_settings
-from app.models import Secret
 from app.security import SecurityService
 from app.services import SecretService
-
-# TODO: Перевести хранилище секретов с in-memory словаря на Redis (источник истины):
-#  1. Добавить настройки подключения к Redis (host, port, db) в config.py и .env.
-#  2. Создать класс-репозиторий RedisSecretStorage (set с EX/TTL, get, атомарный pop через GETDEL, delete)
-#     для инкапсуляции префиксов ключей и JSON-сериализации модели Secret.
-#  3. Перевести роуты и методы сервиса на async/await.
-#  4. Ошибки подключения к Redis не глушить, замапить RedisError на 503 Service Unavailable.
-_secret_storage: dict[str, Secret] = {}
+from app.storage import RedisSecretStorage
 
 
-@lru_cache
-def get_security_service() -> SecurityService:
-    return SecurityService(settings=get_settings().security)
+def create_redis() -> Redis:
+    redis_settings = get_settings().redis
+    return Redis.from_url(redis_settings.url, decode_responses=True)
+
+
+async def close_redis(redis: Redis) -> None:
+    await redis.aclose()
+
+
+def get_redis(request: Request) -> Redis:
+    return request.app.state.redis
+
+
+RedisDep = Annotated[Redis, Depends(get_redis)]
+
+
+def get_redis_storage(redis: RedisDep) -> RedisSecretStorage:
+    return RedisSecretStorage(redis=redis)
+
+
+RedisStorageDep = Annotated[RedisSecretStorage, Depends(get_redis_storage)]
+
+
+def get_security_service(request: Request) -> SecurityService:
+    return request.app.state.security
+
+
+SecurityServiceDep = Annotated[SecurityService, Depends(get_security_service)]
 
 
 def get_secret_service(
-        security_service: Annotated[SecurityService, Depends(get_security_service)]
+        storage: RedisStorageDep,
+        security_service: SecurityServiceDep
 ) -> SecretService:
-    return SecretService(_secret_storage, security_service)
+    return SecretService(storage, security_service)
 
 
 SecretServiceDep = Annotated[SecretService, Depends(get_secret_service)]
