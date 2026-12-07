@@ -1,3 +1,4 @@
+from redis.exceptions import RedisError
 import logging
 
 from fastapi import FastAPI, Request, status
@@ -34,7 +35,21 @@ def register_exception_handlers(app: FastAPI) -> None:
             content={"detail": exc.message},
         )
 
-    @app.exception_handler(500)
+    @app.exception_handler(RedisError)
+    def redis_error_handler(request: Request, exc: RedisError) -> JSONResponse:
+        logger.error(
+            "Redis error (%s) while processing %s %s",
+            type(exc).__name__,
+            request.method,
+            request.url.path,
+            exc_info=exc,
+        )
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"detail": "Service temporarily unavailable"},
+        )
+
+    @app.exception_handler(Exception)
     def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
         logger.error(
             "Unhandled exception while processing %s %s",
