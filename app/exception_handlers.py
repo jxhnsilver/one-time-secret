@@ -4,12 +4,13 @@ import logging
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
-from app.exceptions import AppError, SecretNotFoundError
+from app.exceptions import AppError, SecretNotFoundError, InvalidDeleteTokenError
 
 logger = logging.getLogger(__name__)
 
 EXCEPTION_STATUS_MAP: dict[type[AppError], int] = {
     SecretNotFoundError: status.HTTP_404_NOT_FOUND,
+    InvalidDeleteTokenError: status.HTTP_403_FORBIDDEN
 }
 
 

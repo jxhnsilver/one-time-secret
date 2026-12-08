@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import secrets
 
 from cryptography.fernet import Fernet
@@ -7,14 +9,21 @@ from app.config import SecuritySettings
 
 class SecurityService:
     def __init__(self, settings: SecuritySettings):
-        self.__token_bytes = settings.token_bytes
-        self.__fernet = Fernet(settings.encryption_key.get_secret_value().encode())
+        self._token_bytes = settings.token_bytes
+        self._fernet = Fernet(settings.encryption_key.get_secret_value().encode())
 
-    def generate_secret_id(self) -> str:
-        return secrets.token_urlsafe(self.__token_bytes)
+    def generate_token(self) -> str:
+        return secrets.token_urlsafe(self._token_bytes)
+
+    @staticmethod
+    def hash_token(token: str) -> str:
+        return hashlib.sha256(token.encode()).hexdigest()
+
+    def verify_token(self, token: str, token_hash: str) -> bool:
+        return hmac.compare_digest(self.hash_token(token), token_hash)
 
     def encrypt(self, text: str) -> str:
-        return self.__fernet.encrypt(text.encode()).decode()
+        return self._fernet.encrypt(text.encode()).decode()
 
     def decrypt(self, encrypted_text: str) -> str:
-        return self.__fernet.decrypt(encrypted_text.encode()).decode()
+        return self._fernet.decrypt(encrypted_text.encode()).decode()

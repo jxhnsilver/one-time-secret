@@ -1,4 +1,5 @@
-from fastapi import APIRouter, status
+from typing import Annotated
+from fastapi import APIRouter, status, Header
 
 from app.dependencies import SecretServiceDep
 from app.schemas import SecretCreateRequest, SecretCreateResponse, SecretMetaDataResponse, SecretRevealResponse
@@ -21,17 +22,19 @@ async def get_secret_reveal(secret_id: str, service: SecretServiceDep) -> Secret
     return await service.reveal_secret(secret_id)
 
 
-# TODO: Реализовать защиту удаления секрета по токену владельца (X-Delete-Token):
-#  1. При создании секрета (POST):
-#     - сгенерировать отдельный случайный delete_token;
-#     - сохранить его в хранилище внутри записи вместе с зашифрованным секретом;
-#     - вернуть delete_token в ответе клиенту, чтобы он мог удалить секрет позже.
-#  2. При удалении секрета (DELETE):
-#     - принять токен из HTTP-заголовка X-Delete-Token;
-#     - найти запись в хранилище по secret_id без удаления (если нет или истек TTL — вернуть 404);
-#     - безопасно сравнить переданный токен с сохраненным;
-#     - если токен не совпал — выбросить ошибку доступа (403) и оставить секрет в хранилище;
-#     - если совпал — удалить запись из хранилища и вернуть 204.
-@router.delete("/{secret_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_secret(secret_id: str, service: SecretServiceDep) -> None:
-    await service.delete_secret(secret_id)
+@router.delete(
+    "/{secret_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        status.HTTP_403_FORBIDDEN: {
+            "description": "Invalid delete token",
+        },
+        status.HTTP_404_NOT_FOUND: {
+            "description": "Secret not found, already deleted, or expired",
+        }})
+async def delete_secret(
+        secret_id: str,
+        x_delete_token: Annotated[str, Header(alias="X-Delete-Token", min_length=1, max_length=128)],
+        service: SecretServiceDep
+) -> None:
+    await service.delete_secret(secret_id, x_delete_token)

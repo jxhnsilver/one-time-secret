@@ -24,6 +24,7 @@ class SecretCreateRequest(BaseModel):
 
 class SecretCreateResponse(BaseModel):
     id: str
+    delete_token: str
 
 
 class SecretMetaDataResponse(BaseModel):
