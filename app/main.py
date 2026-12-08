@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from app.config import get_settings
 from app.dependencies import close_redis, create_redis
 from app.exception_handlers import register_exception_handlers
+
 from app.routers import router
 from app.security import SecurityService
 

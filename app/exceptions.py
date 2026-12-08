@@ -7,3 +7,8 @@ class AppError(Exception):
 class SecretNotFoundError(AppError):
     def __init__(self, secret_id: str):
         super().__init__(f"Secret with id '{secret_id}' not found or expired")
+
+
+class InvalidDeleteTokenError(AppError):
+    def __init__(self, message: str = "Invalid delete token"):
+        super().__init__(message)
