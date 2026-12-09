@@ -24,6 +24,7 @@ class SecretCreateRequest(BaseModel):
 
 class SecretCreateResponse(BaseModel):
     id: str
+    expires_at: datetime
     delete_token: str
 
 
