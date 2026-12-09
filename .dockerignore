@@ -11,3 +11,7 @@ README.md
 Dockerfile
 docker-compose.yaml
 tests/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml

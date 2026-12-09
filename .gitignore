@@ -5,3 +5,7 @@ __pycache__/
 .env
 .idea/
 .vscode/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
