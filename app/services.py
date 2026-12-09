@@ -30,7 +30,7 @@ class SecretService:
         )
         await self._storage.save(secret, payload.ttl)
 
-        return SecretCreateResponse(id=secret_id, delete_token=delete_token)
+        return SecretCreateResponse(id=secret_id, expires_at=expires_at, delete_token=delete_token)
 
     async def get_metadata(self, secret_id: str) -> SecretMetaDataResponse:
         secret = await self._storage.get(secret_id)

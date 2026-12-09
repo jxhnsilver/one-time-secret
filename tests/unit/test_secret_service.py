@@ -5,6 +5,7 @@ import pytest
 
 from app.exceptions import InvalidDeleteTokenError, SecretNotFoundError
 from app.models import Secret
+from app.schemas import SecretCreateRequest, SecretCreateResponse, SecretMetaDataResponse, SecretRevealResponse
 from app.security import SecurityService
 from app.services import SecretService
 from app.storage import RedisSecretStorage
@@ -39,6 +40,85 @@ def stored_secret(security_service: SecurityService, delete_token: str) -> Secre
 
 
 class TestSecretService:
+    async def test_create_secret_saves_encrypted_secret_and_returns_tokens(
+            self,
+            secret_service: SecretService,
+            security_service: SecurityService,
+            mock_storage: AsyncMock,
+    ) -> None:
+        payload = SecretCreateRequest(text="test data", ttl=3600)
+
+        result = await secret_service.create_secret(payload=payload)
+
+        saved_secret, saved_ttl = mock_storage.save.call_args.args
+
+        assert isinstance(result, SecretCreateResponse)
+        assert result.id == saved_secret.id
+        assert result.expires_at == saved_secret.expires_at
+        assert saved_secret.encrypted_text != payload.text
+        assert saved_ttl == payload.ttl
+        assert security_service.decrypt(saved_secret.encrypted_text) == payload.text
+        assert security_service.verify_token(result.delete_token, saved_secret.delete_token_hash)
+        mock_storage.save.assert_awaited_once()
+
+    async def test_get_metadata_when_secret_exists_returns_metadata(
+            self,
+            secret_service: SecretService,
+            mock_storage: AsyncMock,
+            stored_secret: Secret,
+    ) -> None:
+        mock_storage.get.return_value = stored_secret
+
+        result = await secret_service.get_metadata(stored_secret.id)
+
+        assert isinstance(result, SecretMetaDataResponse)
+        assert result.id == stored_secret.id
+        assert result.expires_at == stored_secret.expires_at
+        mock_storage.get.assert_awaited_once_with(stored_secret.id)
+
+    async def test_get_metadata_when_secret_not_exists_raises_secret_not_found_error(
+            self,
+            secret_service: SecretService,
+            mock_storage: AsyncMock,
+    ) -> None:
+        mock_storage.get.return_value = None
+        missing_secret_id = "missing-id"
+
+        with pytest.raises(SecretNotFoundError) as exc_info:
+            await secret_service.get_metadata(missing_secret_id)
+
+        assert str(exc_info.value) == f"Secret with id '{missing_secret_id}' not found or expired"
+        mock_storage.get.assert_awaited_once_with(missing_secret_id)
+
+    async def test_reveal_secret_when_secret_exists_returns_decrypted_text(
+            self,
+            secret_service: SecretService,
+            mock_storage: AsyncMock,
+            security_service: SecurityService,
+            stored_secret: Secret
+    ) -> None:
+        mock_storage.pop.return_value = stored_secret
+
+        result = await secret_service.reveal_secret(stored_secret.id)
+
+        assert isinstance(result, SecretRevealResponse)
+        assert result.text == "top secret"
+        mock_storage.pop.assert_awaited_once_with(stored_secret.id)
+
+    async def test_reveal_secret_when_not_found_raises_secret_not_found_error(
+            self,
+            secret_service: SecretService,
+            mock_storage: AsyncMock,
+    ) -> None:
+        mock_storage.pop.return_value = None
+        missing_secret_id = "missing-id"
+
+        with pytest.raises(SecretNotFoundError) as exc_info:
+            await secret_service.reveal_secret(missing_secret_id)
+
+        assert str(exc_info.value) == f"Secret with id '{missing_secret_id}' not found or expired"
+        mock_storage.pop.assert_awaited_once_with(missing_secret_id)
+
     async def test_delete_secret_with_valid_token_deletes_secret(
             self,
             secret_service: SecretService,
@@ -83,7 +163,7 @@ class TestSecretService:
             await secret_service.delete_secret(missing_secret_id, "any-token")
 
         assert str(exc_info.value) == f"Secret with id '{missing_secret_id}' not found or expired"
-        mock_storage.get.assert_awaited_once_with("missing-id")
+        mock_storage.get.assert_awaited_once_with(missing_secret_id)
         mock_storage.delete.assert_not_awaited()
 
     async def test_delete_secret_when_deleted_concurrently_raises_secret_not_found_error(
