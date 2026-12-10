@@ -17,7 +17,7 @@ async def get_secret_metadata(secret_id: str, service: SecretServiceDep) -> Secr
     return await service.get_metadata(secret_id)
 
 
-@router.get("/{secret_id}/reveal", response_model=SecretRevealResponse, status_code=status.HTTP_200_OK)
+@router.post("/{secret_id}/reveal", response_model=SecretRevealResponse, status_code=status.HTTP_200_OK)
 async def get_secret_reveal(secret_id: str, service: SecretServiceDep) -> SecretRevealResponse:
     return await service.reveal_secret(secret_id)
 

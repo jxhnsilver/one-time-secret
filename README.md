@@ -33,7 +33,7 @@ REST API сервис для обмена конфиденциальной ин�
 Склонируйте репозиторий, установите зависимости через `uv` и создайте файл `.env` из шаблона:
 
 ```bash
-git clone https://github.com && cd one-time-secret && uv sync && cp .env.example .env
+git clone https://github.com/jxhnsilver/one-time-secret.git && cd one-time-secret && uv sync && cp .env.example .env
 ```
 
 Сгенерируйте ключ шифрования и вставьте его в `.env` в переменную `SECURITY__ENCRYPTION_KEY`, а также задайте пароль для Redis в `REDIS__PASSWORD`:
@@ -62,22 +62,18 @@ make prod
 
 ## Запуск тестов и покрытие кода
 
-Для запуска тестов требуется запущенный Docker (интеграционные тесты автоматически поднимают изолированный контейнер Redis через Testcontainers).
+Проект покрыт юнит и интеграционными тестами, которые автоматически запускаются в **GitHub Actions CI** на каждый Pull Request и пуш в `main`. Интеграционные тесты поднимают изолированный контейнер Redis через **Testcontainers**.
 
-Запуск всех тестов через `Makefile`:
-```bash
-make test
-```
+* **Общее покрытие (`app`):** `90%` (227 из 253 строк).
+* **100% покрытие ключевых модулей:** сервисный слой (`services.py`), хранилище (`storage.py`), шифрование и токены (`security.py`), эндпоинты секретов (`routers/secrets.py`), схемы, модели и исключения.
 
-Запуск отдельных наборов тестов:
-```bash
-make test-unit         # Только юнит-тесты
-make test-integration  # Только интеграционные тесты
-```
+Для запуска тестов требуется запущенный Docker:
 
-Запуск тестов с отчетом о покрытии кода (`pytest-cov`):
 ```bash
-uv run pytest --cov=app --cov-report=term
+make test              # Все тесты (unit + integration)
+make test-unit         # Только юнит-тесты (tests/unit)
+make test-integration  # Только интеграционные тесты (tests/integration)
+uv run pytest --cov=app --cov-report=term-missing  # Отчет о покрытии
 ```
 
 ---
@@ -96,7 +92,7 @@ uv run pytest --cov=app --cov-report=term
 ### Секреты (`/secrets`)
 * `POST /secrets` — создать зашифрованный одноразовый секрет (возвращает `id`, `expires_at` и одноразовый `delete_token`).
 * `GET /secrets/{secret_id}` — получить метаданные секрета (`id` и `expires_at`) без его раскрытия и удаления.
-* `GET /secrets/{secret_id}/reveal` — раскрыть текст секрета (после ответа запись безвозвратно удаляется).
+* `POST /secrets/{secret_id}/reveal` — раскрыть текст секрета (после ответа запись безвозвратно удаляется).
 * `DELETE /secrets/{secret_id}` — досрочно удалить секрет (требует валидный заголовок `X-Delete-Token`).
 
 ### Проверка состояния (`/health`)
