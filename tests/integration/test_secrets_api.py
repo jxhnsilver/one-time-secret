@@ -106,7 +106,7 @@ class TestRevealSecretApi:
             created_secret: dict[str, str],
     ) -> None:
         secret_id = created_secret["id"]
-        response = await http_client.get(
+        response = await http_client.post(
             f"/secrets/{secret_id}/reveal"
         )
 
@@ -121,10 +121,10 @@ class TestRevealSecretApi:
     ) -> None:
         secret_id = created_secret["id"]
 
-        first_response = await http_client.get(
+        first_response = await http_client.post(
             f"/secrets/{secret_id}/reveal"
         )
-        second_response = await http_client.get(
+        second_response = await http_client.post(
             f"/secrets/{secret_id}/reveal"
         )
 
@@ -135,7 +135,7 @@ class TestRevealSecretApi:
             self,
             http_client: AsyncClient,
     ) -> None:
-        response = await http_client.get("/secrets/non-existent-id/reveal")
+        response = await http_client.post("/secrets/non-existent-id/reveal")
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
