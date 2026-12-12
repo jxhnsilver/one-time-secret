@@ -12,3 +12,8 @@ class SecretNotFoundError(AppError):
 class InvalidDeleteTokenError(AppError):
     def __init__(self, message: str = "Invalid delete token"):
         super().__init__(message)
+
+
+class InvalidPassphraseError(AppError):
+    def __init__(self, message: str = "Invalid passphrase"):
+        super().__init__(message)
