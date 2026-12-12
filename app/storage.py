@@ -25,13 +25,6 @@ class RedisSecretStorage:
             return None
         return Secret.model_validate_json(raw_secret)
 
-    async def pop(self, secret_id: str) -> Secret | None:
-        key = self._build_key(secret_id)
-        raw_secret = await self._redis.getdel(key)
-        if raw_secret is None:
-            return None
-        return Secret.model_validate_json(raw_secret)
-
     async def delete(self, secret_id: str) -> bool:
         key = self._build_key(secret_id)
         deleted_count = await self._redis.delete(key)
