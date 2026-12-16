@@ -1,12 +1,12 @@
 from datetime import datetime, timedelta, timezone
 
-from app.exceptions import SecretNotFoundError, InvalidDeleteTokenError
+from app.exceptions import SecretNotFoundError, InvalidDeleteTokenError, InvalidPassphraseError
 from app.models import Secret
 from app.schemas import (
     SecretCreateRequest,
     SecretCreateResponse,
-    SecretMetaDataResponse,
-    SecretRevealResponse,
+    SecretMetadataResponse,
+    SecretRevealResponse, SecretRevealRequest,
 )
 from app.security import SecurityService
 from app.storage import RedisSecretStorage
@@ -25,6 +25,9 @@ class SecretService:
         secret = Secret(
             id=secret_id,
             encrypted_text=self._security.encrypt(payload.text),
+            passphrase_hash=(
+                self._security.hash_passphrase(payload.passphrase) if payload.passphrase is not None else None
+            ),
             delete_token_hash=self._security.hash_token(delete_token),
             expires_at=expires_at,
         )
@@ -32,19 +35,36 @@ class SecretService:
 
         return SecretCreateResponse(id=secret_id, expires_at=expires_at, delete_token=delete_token)
 
-    async def get_metadata(self, secret_id: str) -> SecretMetaDataResponse:
+    async def get_metadata(self, secret_id: str) -> SecretMetadataResponse:
         secret = await self._storage.get(secret_id)
         if secret is None:
             raise SecretNotFoundError(secret_id)
 
-        return SecretMetaDataResponse(
+        return SecretMetadataResponse(
             id=secret.id,
             expires_at=secret.expires_at,
+            has_passphrase=secret.passphrase_hash is not None,
         )
 
-    async def reveal_secret(self, secret_id: str) -> SecretRevealResponse:
-        secret = await self._storage.pop(secret_id)
+    async def reveal_secret(self, secret_id: str, payload: SecretRevealRequest | None = None) -> SecretRevealResponse:
+        secret = await self._storage.get(secret_id)
         if secret is None:
+            raise SecretNotFoundError(secret_id)
+
+        if secret.passphrase_hash is not None:
+            if payload is None:
+                raise InvalidPassphraseError()
+
+            is_valid_passphrase = self._security.verify_passphrase(
+                passphrase=payload.passphrase,
+                hashed_passphrase=secret.passphrase_hash,
+            )
+
+            if not is_valid_passphrase:
+                raise InvalidPassphraseError()
+
+        is_deleted = await self._storage.delete(secret_id)
+        if not is_deleted:
             raise SecretNotFoundError(secret_id)
 
         return SecretRevealResponse(

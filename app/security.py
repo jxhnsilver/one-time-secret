@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import secrets
 
+import bcrypt
 from cryptography.fernet import Fernet
 
 from app.config import SecuritySettings
@@ -27,3 +28,19 @@ class SecurityService:
 
     def decrypt(self, encrypted_text: str) -> str:
         return self._fernet.decrypt(encrypted_text.encode()).decode()
+
+    @staticmethod
+    def hash_passphrase(passphrase: str) -> str:
+        salt = bcrypt.gensalt()
+        hashed_passphrase = bcrypt.hashpw(passphrase.encode(), salt)
+        return hashed_passphrase.decode()
+
+    @staticmethod
+    def verify_passphrase(passphrase: str, hashed_passphrase: str) -> bool:
+        try:
+            return bcrypt.checkpw(
+                passphrase.encode(),
+                hashed_passphrase.encode()
+            )
+        except ValueError:
+            return False

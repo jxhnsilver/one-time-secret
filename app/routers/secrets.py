@@ -1,8 +1,14 @@
 from typing import Annotated
-from fastapi import APIRouter, status, Header
+from fastapi import APIRouter, status, Header, Body
 
 from app.dependencies import SecretServiceDep
-from app.schemas import SecretCreateRequest, SecretCreateResponse, SecretMetaDataResponse, SecretRevealResponse
+from app.schemas import (
+    SecretCreateRequest,
+    SecretCreateResponse,
+    SecretMetadataResponse,
+    SecretRevealResponse,
+    SecretRevealRequest
+)
 
 router = APIRouter(prefix="/secrets", tags=["Secrets"])
 
@@ -12,14 +18,18 @@ async def create_secret(payload: SecretCreateRequest, service: SecretServiceDep)
     return await service.create_secret(payload)
 
 
-@router.get("/{secret_id}", response_model=SecretMetaDataResponse, status_code=status.HTTP_200_OK)
-async def get_secret_metadata(secret_id: str, service: SecretServiceDep) -> SecretMetaDataResponse:
+@router.get("/{secret_id}", response_model=SecretMetadataResponse, status_code=status.HTTP_200_OK)
+async def get_secret_metadata(secret_id: str, service: SecretServiceDep) -> SecretMetadataResponse:
     return await service.get_metadata(secret_id)
 
 
 @router.post("/{secret_id}/reveal", response_model=SecretRevealResponse, status_code=status.HTTP_200_OK)
-async def get_secret_reveal(secret_id: str, service: SecretServiceDep) -> SecretRevealResponse:
-    return await service.reveal_secret(secret_id)
+async def reveal_secret(
+        secret_id: str,
+        service: SecretServiceDep,
+        payload: Annotated[SecretRevealRequest | None, Body()] = None,
+) -> SecretRevealResponse:
+    return await service.reveal_secret(secret_id, payload)
 
 
 @router.delete(
